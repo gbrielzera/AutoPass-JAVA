@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: autopass
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/autopass}
+    username: ${DB_USERNAME:autopass}
+    password: ${DB_PASSWORD:autopass}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is owned by Flyway migrations
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
