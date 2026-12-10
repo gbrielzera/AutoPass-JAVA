@@ -1,7 +1,10 @@
 package com.autopass.modules.wallet.entity;
 
+import com.autopass.common.exception.BusinessException;
+import com.autopass.common.exception.ErrorCode;
 import com.autopass.modules.user.entity.User;
 import com.autopass.modules.wallet.enums.WalletStatus;
+import com.autopass.modules.wallet.enums.WalletTransactionType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,6 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 @Entity
@@ -53,6 +57,52 @@ public class Wallet {
         this.user = user;
         this.balance = BigDecimal.ZERO.setScale(2);
         this.status = WalletStatus.ACTIVE;
+    }
+
+    /**
+     * Adds funds and returns the ledger line describing the change. The caller must persist the
+     * returned line in the same database transaction that holds the lock on this wallet.
+     */
+    public WalletTransaction credit(BigDecimal amount, String description, Long transactionId) {
+        BigDecimal value = requireValidAmount(amount);
+        requireActive();
+        BigDecimal before = this.balance;
+        this.balance = before.add(value);
+        return new WalletTransaction(this, transactionId, WalletTransactionType.CREDIT, value, before,
+                this.balance, description);
+    }
+
+    /**
+     * Removes funds (never below zero) and returns the ledger line describing the change.
+     */
+    public WalletTransaction debit(BigDecimal amount, String description, Long transactionId) {
+        BigDecimal value = requireValidAmount(amount);
+        requireActive();
+        if (this.balance.compareTo(value) < 0) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
+        }
+        BigDecimal before = this.balance;
+        this.balance = before.subtract(value);
+        return new WalletTransaction(this, transactionId, WalletTransactionType.DEBIT, value, before,
+                this.balance, description);
+    }
+
+    public boolean isActive() {
+        return status == WalletStatus.ACTIVE;
+    }
+
+    private void requireActive() {
+        if (!isActive()) {
+            throw new BusinessException(ErrorCode.WALLET_BLOCKED);
+        }
+    }
+
+    /** Monetary values must be positive and carry at most two decimal places. */
+    private static BigDecimal requireValidAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2) {
+            throw new BusinessException(ErrorCode.INVALID_AMOUNT);
+        }
+        return amount.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     @PrePersist

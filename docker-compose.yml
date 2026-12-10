@@ -2,6 +2,8 @@ services:
   mysql:
     image: mysql:8.4
     container_name: autopass-mysql
+    # Required so the app user can create the ledger-immutability triggers (binary logging is on).
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: autopass
       MYSQL_USER: ${DB_USERNAME:-autopass}

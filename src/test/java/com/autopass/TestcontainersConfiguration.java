@@ -12,7 +12,10 @@ public class TestcontainersConfiguration {
 	@Bean
 	@ServiceConnection
 	MySQLContainer mysqlContainer() {
-		return new MySQLContainer(DockerImageName.parse("mysql:8.4"));
+		// Flyway creates triggers (ledger immutability) as a non-SUPER user, which MySQL only allows
+		// with binary logging when this variable is on.
+		return new MySQLContainer(DockerImageName.parse("mysql:8.4"))
+				.withCommand("--log-bin-trust-function-creators=1");
 	}
 
 }

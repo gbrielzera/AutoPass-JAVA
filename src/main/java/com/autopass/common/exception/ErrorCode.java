@@ -20,6 +20,8 @@ public enum ErrorCode {
     VEHICLE_ALREADY_HAS_TAG(HttpStatus.CONFLICT, "O veículo já possui uma tag ativa ou bloqueada."),
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Recurso não encontrado."),
     CONFLICT(HttpStatus.CONFLICT, "Conflito com o estado atual do recurso."),
+    INVALID_AMOUNT(HttpStatus.BAD_REQUEST, "Valor inválido: deve ser positivo e ter no máximo 2 casas decimais."),
+    WALLET_BLOCKED(HttpStatus.UNPROCESSABLE_ENTITY, "Carteira bloqueada."),
     INSUFFICIENT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Saldo insuficiente para realizar a operação."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno inesperado.");
 

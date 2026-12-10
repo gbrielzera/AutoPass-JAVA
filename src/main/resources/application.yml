@@ -11,6 +11,10 @@ spring:
       ddl-auto: validate   # schema is owned by Flyway migrations
   flyway:
     enabled: true
+  data:
+    web:
+      pageable:
+        max-page-size: 100
 
 autopass:
   jwt:
