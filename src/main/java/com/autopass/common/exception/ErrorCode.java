@@ -1,0 +1,33 @@
+package com.autopass.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * Stable, machine-readable error codes exposed to API clients.
+ */
+public enum ErrorCode {
+    VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Dados da requisição inválidos."),
+    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "Corpo da requisição inválido."),
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Autenticação necessária."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "Acesso negado."),
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "Recurso não encontrado."),
+    CONFLICT(HttpStatus.CONFLICT, "Conflito com o estado atual do recurso."),
+    INSUFFICIENT_BALANCE(HttpStatus.UNPROCESSABLE_ENTITY, "Saldo insuficiente para realizar a operação."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno inesperado.");
+
+    private final HttpStatus status;
+    private final String defaultMessage;
+
+    ErrorCode(HttpStatus status, String defaultMessage) {
+        this.status = status;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String defaultMessage() {
+        return defaultMessage;
+    }
+}
