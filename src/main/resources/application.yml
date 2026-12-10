@@ -12,6 +12,14 @@ spring:
   flyway:
     enabled: true
 
+autopass:
+  jwt:
+    ttl: ${JWT_TTL:PT1H}
+  admin:
+    # First administrator, created at startup only when both are set.
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+
 management:
   endpoints:
     web:

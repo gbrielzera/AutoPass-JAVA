@@ -1,28 +1,20 @@
 package com.autopass.common;
 
-import com.autopass.TestcontainersConfiguration;
+import com.autopass.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@AutoConfigureMockMvc
-class FoundationIntegrationTest {
+class FoundationIntegrationTest extends IntegrationTestBase {
 
-    @Autowired
-    MockMvc mockMvc;
-
-    @Autowired
-    JdbcTemplate jdbc;
+    @Test
+    void contextLoadsAndSchemaMatchesEntities() {
+        // Hibernate runs with ddl-auto=validate, so a successful startup proves the Flyway schema
+        // matches the mapped entities.
+        assertThat(mockMvc).isNotNull();
+    }
 
     @Test
     void healthEndpointIsPublic() throws Exception {
@@ -43,8 +35,8 @@ class FoundationIntegrationTest {
     void flywayCreatedCoreTables() {
         Integer tables = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.tables "
-                        + "WHERE table_schema = DATABASE() AND table_name IN ('users', 'wallets')",
+                        + "WHERE table_schema = DATABASE() AND table_name IN ('users', 'wallets', 'vehicles', 'tags')",
                 Integer.class);
-        assertThat(tables).isEqualTo(2);
+        assertThat(tables).isEqualTo(4);
     }
 }
