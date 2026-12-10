@@ -14,6 +14,13 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     Optional<Wallet> findByUserId(Long userId);
 
     /**
+     * Id only, on purpose: loading the entity before taking the row lock would leave a possibly
+     * stale balance in the persistence context (a locking query does not refresh it).
+     */
+    @Query("select w.id from Wallet w where w.user.id = :userId")
+    Optional<Long> findIdByUserId(@Param("userId") Long userId);
+
+    /**
      * {@code SELECT ... FOR UPDATE}: concurrent transactions touching the same wallet queue up on
      * the row lock, so the balance check and the balance update are one atomic step.
      */

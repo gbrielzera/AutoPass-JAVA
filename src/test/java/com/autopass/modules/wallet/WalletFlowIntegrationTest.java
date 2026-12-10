@@ -44,10 +44,6 @@ class WalletFlowIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
     }
 
-    private BigDecimal balanceOf(long walletId) {
-        return jdbc.queryForObject("SELECT balance FROM wallets WHERE id = ?", BigDecimal.class, walletId);
-    }
-
     /** Runs the tasks at the same instant and returns the error code of each (null when it succeeded). */
     private List<ErrorCode> runConcurrently(int threads, Callable<Void> task) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(threads);

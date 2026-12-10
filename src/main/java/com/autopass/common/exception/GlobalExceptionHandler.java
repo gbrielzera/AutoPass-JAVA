@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -42,6 +44,18 @@ public class GlobalExceptionHandler {
                 .map(v -> new FieldViolation(v.getPropertyPath().toString(), v.getMessage()))
                 .toList();
         return build(ErrorCode.VALIDATION_ERROR, ErrorCode.VALIDATION_ERROR.defaultMessage(), request, details);
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ApiError> handleMissingHeader(MissingRequestHeaderException ex, HttpServletRequest request) {
+        return build(ErrorCode.VALIDATION_ERROR, "Cabeçalho obrigatório ausente: " + ex.getHeaderName(), request, null);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex,
+                                                           HttpServletRequest request) {
+        return build(ErrorCode.VALIDATION_ERROR, "Parâmetro obrigatório ausente: " + ex.getParameterName(),
+                request, null);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

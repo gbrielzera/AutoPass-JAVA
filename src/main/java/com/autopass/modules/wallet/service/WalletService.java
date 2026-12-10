@@ -64,8 +64,23 @@ public class WalletService {
      */
     @Transactional
     public WalletTransaction debit(Long walletId, BigDecimal amount, String description, Long chargeId) {
-        Wallet wallet = wallets.findByIdForUpdate(walletId).orElseThrow(WalletService::walletNotFound);
-        return ledger.save(wallet.debit(amount, description, chargeId));
+        return recordDebit(lockForUpdate(walletId), amount, description, chargeId);
+    }
+
+    /**
+     * Takes the row lock and returns the wallet with its current balance. Callers that need to
+     * decide before debiting (the charge flow records rejections instead of failing) use this and
+     * then {@link #recordDebit}; the lock is held until their transaction ends.
+     */
+    @Transactional
+    public Wallet lockForUpdate(Long walletId) {
+        return wallets.findByIdForUpdate(walletId).orElseThrow(WalletService::walletNotFound);
+    }
+
+    /** Applies a debit to a wallet previously locked with {@link #lockForUpdate}. */
+    @Transactional
+    public WalletTransaction recordDebit(Wallet lockedWallet, BigDecimal amount, String description, Long chargeId) {
+        return ledger.save(lockedWallet.debit(amount, description, chargeId));
     }
 
     private static BusinessException walletNotFound() {

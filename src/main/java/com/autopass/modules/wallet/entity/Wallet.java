@@ -91,6 +91,11 @@ public class Wallet {
         return status == WalletStatus.ACTIVE;
     }
 
+    /** Lets callers decide (and record a rejection) without using exceptions for a normal outcome. */
+    public boolean canCover(BigDecimal amount) {
+        return balance.compareTo(amount) >= 0;
+    }
+
     private void requireActive() {
         if (!isActive()) {
             throw new BusinessException(ErrorCode.WALLET_BLOCKED);
