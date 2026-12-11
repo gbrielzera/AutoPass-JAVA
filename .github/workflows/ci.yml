@@ -25,6 +25,9 @@ jobs:
       - name: Build and test
         run: ./mvnw -B -ntp verify
 
+      - name: Build and test the Kotlin toll simulator
+        run: ./mvnw -B -ntp -f tools/toll-simulator/pom.xml verify
+
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4

@@ -94,6 +94,19 @@ grpcurl -plaintext -import-path src/main/proto -proto charge.proto \
   localhost:9090 autopass.v1.ChargeService/CreateCharge
 ```
 
+## Toll simulator (Kotlin)
+
+[`tools/toll-simulator`](tools/toll-simulator) is a standalone Kotlin + coroutines tool that behaves like many toll booths at once. It provisions a partner and a driver through the public API, then fires charges concurrently over REST, gRPC or both. A share of the passages is sent twice at the same instant with the same idempotency key. At the end it audits the driver's wallet and **fails (exit code 1)** if money does not add up.
+
+```bash
+./mvnw -f tools/toll-simulator/pom.xml package        # builds target/toll-simulator.jar (also runs its unit tests)
+java -jar tools/toll-simulator/target/toll-simulator.jar \
+  --admin-email "$ADMIN_EMAIL" --admin-password "$ADMIN_PASSWORD" \
+  --protocol mixed --passages 60 --concurrency 20
+```
+
+With the defaults (balance 100.00, amount 7.50) exactly 13 passages must be approved, whatever the interleaving. Run `--help` for all options. The gRPC stubs are generated from the same `charge.proto` the API serves.
+
 ## Demo
 
 ```bash
@@ -134,4 +147,4 @@ done
 
 ## Roadmap
 
-Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · Kotlin toll simulator · AWS deployment.
+Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · AWS deployment.
