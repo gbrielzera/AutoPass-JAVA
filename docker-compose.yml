@@ -19,5 +19,29 @@ services:
       timeout: 5s
       retries: 20
 
+  # `docker compose up -d --build` starts the whole stack; for development run only `mysql`
+  # and start the app from the IDE or with ./mvnw spring-boot:run.
+  api:
+    build: .
+    container_name: autopass-api
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/autopass
+      DB_USERNAME: ${DB_USERNAME:-autopass}
+      DB_PASSWORD: ${DB_PASSWORD:-autopass}
+      # The first administrator is only created when both are set.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   mysql-data:
