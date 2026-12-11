@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package autopass.v1;
+
+option java_multiple_files = true;
+option java_package = "com.autopass.grpc.v1";
+option java_outer_classname = "ChargeProto";
+
+// Same charge use case as POST /api/v1/transactions, for partners that prefer gRPC.
+//
+// Call metadata:
+//   authorization:   "Bearer <partner access token from POST /oauth2/token>"
+//   idempotency-key: 8-80 chars [A-Za-z0-9_-]; retries with the same key return the original result.
+//
+// A charge refused by a business rule (insufficient balance, blocked tag...) is a normal response
+// with status REJECTED, mirroring the HTTP 422 body. Protocol-level problems use gRPC status codes.
+service ChargeService {
+  rpc CreateCharge(CreateChargeRequest) returns (CreateChargeResponse);
+}
+
+message CreateChargeRequest {
+  string tag_code = 1;
+  // Decimal as text (e.g. "15.00"): floating point is never used for money.
+  string amount = 2;
+  string description = 3;
+  // The partner's identifier of the event being charged (e.g. one toll passage).
+  string external_reference = 4;
+}
+
+enum ChargeStatus {
+  CHARGE_STATUS_UNSPECIFIED = 0;
+  APPROVED = 1;
+  REJECTED = 2;
+}
+
+message CreateChargeResponse {
+  int64 transaction_id = 1;
+  ChargeStatus status = 2;
+  string amount = 3;
+  string tag_code = 4;
+  string external_reference = 5;
+  // Set when status is REJECTED (e.g. INSUFFICIENT_BALANCE).
+  string rejection_reason = 6;
+  string message = 7;
+  // True when this is the stored answer of an earlier request with the same idempotency key.
+  bool replayed = 8;
+  // RFC 3339 instant.
+  string processed_at = 9;
+}

@@ -27,7 +27,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "autopass.admin.email=admin@autopass.test",
-        "autopass.admin.password=admin-password-123"
+        "autopass.admin.password=admin-password-123",
+        "autopass.grpc.port=0"   // contexts coexist in one JVM: never fight over a fixed port
 })
 public abstract class IntegrationTestBase {
 

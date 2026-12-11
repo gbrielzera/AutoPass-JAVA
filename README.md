@@ -11,6 +11,7 @@ Backend that simulates an automatic payment platform for tolls and parking. Driv
 - **Idempotent charges** — `Idempotency-Key` + request fingerprint; retries return the original result, concurrent duplicates charge once ([ADR 002](docs/adr/002-idempotent-charges.md)).
 - **Concurrency-safe wallet** — pessimistic row lock, append-only ledger enforced by database triggers; proven with parallel-request tests ([ADR 003](docs/adr/003-pessimistic-wallet-locking.md)).
 - **Two authentication models** — JWT for people, OAuth2 *client credentials* for partner systems, with immediate token revocation ([ADR 005](docs/adr/005-stateless-jwt-and-oauth2-client-credentials.md)).
+- **gRPC charge endpoint** — the same use case over gRPC, reusing the domain service and the same partner tokens ([ADR 006](docs/adr/006-grpc-charge-endpoint.md)).
 - **Async notifications** — after-commit events, failure tracking and scheduled retry ([ADR 004](docs/adr/004-after-commit-async-notifications.md)).
 - **Invariants live in the database** too: one ACTIVE tag per vehicle, one APPROVED charge per reference, no negative balance, immutable ledger.
 - 110 JUnit tests (unit + integration against a real MySQL via Testcontainers) plus 10 black-box [Karate](src/test/resources/karate) API scenarios.
@@ -53,6 +54,7 @@ Tests (need Docker running for Testcontainers):
 |---|---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | local MySQL | datasource |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | empty | first ADMIN, created at startup only when both are set |
+| `AUTOPASS_GRPC_ENABLED`, `AUTOPASS_GRPC_PORT` | `true`, `9090` | gRPC server (port `0` picks a free port) |
 | `JWT_TTL` / `JWT_PARTNER_TTL` | `PT1H` / `PT15M` | access token lifetimes |
 
 MySQL must run with `log_bin_trust_function_creators=1` (already set in `docker-compose.yml`), because the ledger triggers are created by a non-SUPER user. Managed databases need it in their parameter group.
@@ -80,6 +82,17 @@ MySQL must run with `log_bin_trust_function_creators=1` (already set in `docker-
 | Reference already approved | `409` | error `DUPLICATE_REFERENCE` |
 
 A refusal still returns the transaction (with its id) so the partner can reconcile it.
+
+### gRPC
+
+`CreateCharge` in [`src/main/proto/charge.proto`](src/main/proto/charge.proto), port 9090. Authenticate with the same partner token (`authorization: Bearer ...` metadata) and send the `idempotency-key` metadata. A business refusal is a normal response with `status: REJECTED`; protocol problems use status codes (`UNAUTHENTICATED`, `PERMISSION_DENIED`, `INVALID_ARGUMENT`, `ALREADY_EXISTS`, `FAILED_PRECONDITION`).
+
+```bash
+grpcurl -plaintext -import-path src/main/proto -proto charge.proto \
+  -H "authorization: Bearer $PTOKEN" -H "idempotency-key: passage-0002" \
+  -d '{"tag_code":"TAG-DEMO-0001","amount":"5.00","external_reference":"passage-0002"}' \
+  localhost:9090 autopass.v1.ChargeService/CreateCharge
+```
 
 ## Demo
 
@@ -121,4 +134,4 @@ done
 
 ## Roadmap
 
-Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · gRPC charge endpoint · Kotlin toll simulator · AWS deployment.
+Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · Kotlin toll simulator · AWS deployment.

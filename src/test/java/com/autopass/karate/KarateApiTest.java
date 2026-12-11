@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 @TestPropertySource(properties = {
         "autopass.admin.email=admin@karate.test",
-        "autopass.admin.password=karate-admin-123"
+        "autopass.admin.password=karate-admin-123",
+        "autopass.grpc.port=0"
 })
 class KarateApiTest {
 
