@@ -28,7 +28,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
+import com.autopass.modules.transaction.event.ChargeProcessedEvent;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -53,6 +56,7 @@ class ChargeProcessorTest {
     @Mock WalletRepository wallets;
     @Mock TransactionRepository transactions;
     @Mock WalletService walletService;
+    @Mock ApplicationEventPublisher events;
     @InjectMocks ChargeProcessor processor;
 
     private Partner partner;
@@ -101,6 +105,26 @@ class ChargeProcessorTest {
         assertThat(result.replayed()).isFalse();
         assertThat(result.transaction().status()).isEqualTo(TransactionStatus.APPROVED);
         verify(walletService).recordDebit(eq(wallet), eq(new BigDecimal("15.00")), anyString(), eq(500L));
+
+        ArgumentCaptor<ChargeProcessedEvent> published = ArgumentCaptor.forClass(ChargeProcessedEvent.class);
+        verify(events).publishEvent(published.capture());
+        assertThat(published.getValue().status()).isEqualTo(TransactionStatus.APPROVED);
+        assertThat(published.getValue().userId()).isEqualTo(1L);
+        assertThat(published.getValue().transactionId()).isEqualTo(500L);
+        assertThat(published.getValue().partnerName()).isEqualTo("Pedagio Norte");
+    }
+
+    @Test
+    void rejectionsOfAKnownOwnerArePublishedToo() {
+        stubHappyPath();
+        when(walletService.lockForUpdate(3L)).thenReturn(wallet);
+
+        processor.process(7L, KEY, request("TAG-000001", "99.00", "ref-1"));
+
+        ArgumentCaptor<ChargeProcessedEvent> published = ArgumentCaptor.forClass(ChargeProcessedEvent.class);
+        verify(events).publishEvent(published.capture());
+        assertThat(published.getValue().status()).isEqualTo(TransactionStatus.REJECTED);
+        assertThat(published.getValue().rejectionReason()).isEqualTo(RejectionReason.INSUFFICIENT_BALANCE);
     }
 
     @Test
@@ -126,6 +150,7 @@ class ChargeProcessorTest {
 
         assertThat(result.transaction().rejectionReason()).isEqualTo(RejectionReason.TAG_NOT_FOUND);
         verify(walletService, never()).lockForUpdate(anyLong());
+        verify(events, never()).publishEvent(any(Object.class));   // nobody to notify
     }
 
     @Test
@@ -179,6 +204,7 @@ class ChargeProcessorTest {
         assertThat(replay.replayed()).isTrue();
         assertThat(replay.transaction().id()).isEqualTo(500L);
         verify(walletService).lockForUpdate(3L);   // still only the first call locked and debited
+        verify(events).publishEvent(any(ChargeProcessedEvent.class));   // and only the first one published
     }
 
     @Test

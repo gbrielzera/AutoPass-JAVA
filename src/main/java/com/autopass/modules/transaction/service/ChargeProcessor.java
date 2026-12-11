@@ -19,6 +19,8 @@ import com.autopass.modules.vehicle.entity.Vehicle;
 import com.autopass.modules.wallet.entity.Wallet;
 import com.autopass.modules.wallet.repository.WalletRepository;
 import com.autopass.modules.wallet.service.WalletService;
+import com.autopass.modules.transaction.event.ChargeProcessedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,9 +46,12 @@ public class ChargeProcessor {
     private final WalletRepository wallets;
     private final TransactionRepository transactions;
     private final WalletService walletService;
+    private final ApplicationEventPublisher events;
 
     public ChargeProcessor(PartnerRepository partners, TagRepository tags, WalletRepository wallets,
-                           TransactionRepository transactions, WalletService walletService) {
+                           TransactionRepository transactions, WalletService walletService,
+                           ApplicationEventPublisher events) {
+        this.events = events;
         this.partners = partners;
         this.tags = tags;
         this.wallets = wallets;
@@ -78,12 +83,14 @@ public class ChargeProcessor {
         // 2. Resolve tag -> vehicle -> owner -> wallet id (reads only).
         Tag tag = tags.findByCodeWithOwner(request.normalizedTagCode()).orElse(null);
         Long walletId = null;
+        Long ownerId = null;
         RejectionReason rejection = null;
         if (tag == null) {
             rejection = RejectionReason.TAG_NOT_FOUND;
         } else {
             Vehicle vehicle = tag.getVehicle();
             User owner = vehicle.getOwner();
+            ownerId = owner.getId();
             walletId = wallets.findIdByUserId(owner.getId()).orElseThrow(
                     () -> new IllegalStateException("User " + owner.getId() + " has no wallet"));
             rejection = checkEligibility(tag, vehicle, owner);
@@ -105,7 +112,7 @@ public class ChargeProcessor {
 
         if (rejection != null) {
             transaction.reject(rejection);
-            return new ChargeResult(TransactionResponse.from(transaction), false);
+            return decided(transaction, partner, ownerId);
         }
 
         // 5. Decide against the locked balance and debit.
@@ -117,6 +124,18 @@ public class ChargeProcessor {
         } else {
             walletService.recordDebit(locked, amount, debitDescription(partner, request), transaction.getId());
             transaction.approve();
+        }
+        return decided(transaction, partner, ownerId);
+    }
+
+    /**
+     * Announces a freshly decided charge. Listeners are bound to AFTER_COMMIT, so nothing happens
+     * if this transaction rolls back. Charges for an unknown tag have no owner to notify.
+     */
+    private ChargeResult decided(Transaction transaction, Partner partner, Long ownerId) {
+        if (ownerId != null) {
+            events.publishEvent(new ChargeProcessedEvent(transaction.getId(), ownerId, transaction.getStatus(),
+                    transaction.getRejectionReason(), transaction.getAmount(), partner.getName()));
         }
         return new ChargeResult(TransactionResponse.from(transaction), false);
     }
