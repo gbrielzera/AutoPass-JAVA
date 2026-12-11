@@ -13,7 +13,7 @@ Backend that simulates an automatic payment platform for tolls and parking. Driv
 - **Two authentication models** — JWT for people, OAuth2 *client credentials* for partner systems, with immediate token revocation ([ADR 005](docs/adr/005-stateless-jwt-and-oauth2-client-credentials.md)).
 - **Async notifications** — after-commit events, failure tracking and scheduled retry ([ADR 004](docs/adr/004-after-commit-async-notifications.md)).
 - **Invariants live in the database** too: one ACTIVE tag per vehicle, one APPROVED charge per reference, no negative balance, immutable ledger.
-- 110 automated tests, with integration tests against a real MySQL via Testcontainers.
+- 110 JUnit tests (unit + integration against a real MySQL via Testcontainers) plus 10 black-box [Karate](src/test/resources/karate) API scenarios.
 
 ## Stack
 
@@ -44,6 +44,8 @@ Tests (need Docker running for Testcontainers):
 ```bash
 ./mvnw verify
 ```
+
+`KarateApiTest` starts the real application on a random port (with a Testcontainers MySQL) and runs the Karate features in `src/test/resources/karate` over HTTP: charge + idempotency, authorization boundaries (including credential rotation killing a partner token) and asynchronous notifications. Run only them with `./mvnw test -Dtest=KarateApiTest`; the HTML report is written to `target/karate-reports`.
 
 ## Configuration
 
@@ -119,4 +121,4 @@ done
 
 ## Roadmap
 
-Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · Karate API tests · gRPC charge endpoint · Kotlin toll simulator · AWS deployment.
+Rate limiting on login and token endpoints · transactional outbox · idempotency-key expiry · gRPC charge endpoint · Kotlin toll simulator · AWS deployment.
